@@ -1414,6 +1414,9 @@ async def _execute_run(
             setup_script_path=(
                 None if automation.plugin_spec else automation.setup_script_path
             ),
+            script_launch=(
+                resolved_runtime.get("script_launch") if resolved_runtime else None
+            ),
         )
     except PermanentDispatchError as exc:
         logger.error(

@@ -1202,6 +1202,16 @@ async def build_execution_payload(
         "llm_profile_name": llm_profile_name,
     }
 
+    # Preserve the POSIX entrypoint for existing hosts; Windows consumes the
+    # manifest command and relative cwd directly, never the generated cd chain.
+    if manifest.entrypoint.runner == "script":
+        resolved_runtime["script_launch"] = {
+            "command": manifest.entrypoint.command,
+            "working_dir": manifest.entrypoint.working_dir,
+            "plugin_root": not bool(manifest.entrypoint.bundle_files),
+            "setup_script": manifest.entrypoint.setup_script,
+        }
+
     bundle_file_data: dict[str, bytes] | None = None
     if manifest.entrypoint.runner == "conversation":
         tarball = _build_stock_runner_tarball(

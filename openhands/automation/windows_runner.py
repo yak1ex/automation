@@ -38,6 +38,11 @@ def run(spec_path: Path) -> int:
     env = {**os.environ, **spec["env"]}
     os.chdir(work_dir)
 
+    launch = spec.get("script_launch")
+    if launch is not None and launch.get("setup_script"):
+        print("Plugin setup scripts need a POSIX shell on Windows", file=sys.stderr)
+        return 1
+
     if Path("setup.py").is_file():
         setup = subprocess.run([sys.executable, "setup.py"], env=env)
         if setup.returncode != 0:
@@ -53,9 +58,22 @@ def run(spec_path: Path) -> int:
     # Entrypoints are validated to contain no shell metacharacters, so they
     # split into an argv without a shell. Resolve the program the way a shell
     # would, so commands such as ``uv`` or ``npm`` (a .cmd file) are found.
-    argv = shlex.split(spec["entrypoint"])
+    cwd = work_dir
+    if launch is not None:
+        root = (
+            Path(env["AUTOMATION_PLUGIN_ROOT"]) if launch["plugin_root"] else work_dir
+        ).resolve()
+        cwd = (root / launch["working_dir"]).resolve()
+        if not cwd.is_relative_to(root):
+            print("Plugin working directory escapes its root", file=sys.stderr)
+            return 1
+        # The manifest command is validated independently of the generated POSIX
+        # entrypoint. Variables belong in env, not shell-expanded command text.
+        argv = shlex.split(launch["command"])
+    else:
+        argv = shlex.split(spec["entrypoint"])
     argv[0] = shutil.which(argv[0], path=env.get("PATH")) or argv[0]
-    return subprocess.run(argv, env=env).returncode
+    return subprocess.run(argv, env=env, cwd=cwd).returncode
 
 
 if __name__ == "__main__":

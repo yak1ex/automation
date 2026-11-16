@@ -1088,3 +1088,63 @@ class TestWindowsAgentServer:
         uploads = {c.args[2]: c.args[1] for c in mock_upload.await_args_list}
         spec = json.loads(uploads[f"{self.WORK_DIR}\\.automation-run.json"])
         assert spec["env"] == {}
+
+
+@pytest.mark.asyncio
+@patch("openhands.automation.execution._start_bash", new_callable=AsyncMock)
+@patch("openhands.automation.execution._upload", new_callable=AsyncMock)
+async def test_windows_stages_plugin_launch_metadata(mock_upload, mock_start):
+    launch = {
+        "command": "python scripts/sync.py",
+        "working_dir": "with spaces",
+        "plugin_root": True,
+        "setup_script": None,
+    }
+    mock_start.return_value = "command"
+    result = await execute_in_context(
+        agent_url="http://localhost:18000",
+        session_key="key",
+        entrypoint='cd "$AUTOMATION_PLUGIN_ROOT/with spaces" && python scripts/sync.py',
+        tarball_source=b"tarball",
+        work_dir="C:/run with spaces",
+        env_vars={"PRIVATE_VALUE": "private token"},
+        script_launch=launch,
+    )
+    assert result.success
+    specs = [
+        json.loads(call.args[1])
+        for call in mock_upload.await_args_list
+        if call.args[2].endswith(".json")
+    ]
+    assert specs[0]["script_launch"] == launch
+    assert specs[0]["env"]["PRIVATE_VALUE"] == "private token"
+    assert "private token" not in mock_start.await_args.args[1]
+
+
+@pytest.mark.asyncio
+@patch("openhands.automation.execution._start_bash", new_callable=AsyncMock)
+@patch("openhands.automation.execution._upload", new_callable=AsyncMock)
+async def test_posix_plugin_keeps_shell_entrypoint(mock_upload, mock_start):
+    entrypoint = 'cd "$AUTOMATION_PLUGIN_ROOT/subdir" && python scripts/sync.py'
+    mock_start.return_value = "command"
+    result = await execute_in_context(
+        agent_url="http://localhost:18000",
+        session_key="key",
+        entrypoint=entrypoint,
+        tarball_source=b"tarball",
+        work_dir="/workspace/run",
+        env_vars={"PRIVATE_VALUE": "private token"},
+        script_launch={
+            "command": "python scripts/sync.py",
+            "working_dir": "subdir",
+            "plugin_root": True,
+            "setup_script": None,
+        },
+    )
+    assert result.success
+    command = mock_start.await_args.args[1]
+    assert command.endswith(" && " + entrypoint)
+    assert "private token" not in command
+    assert not any(
+        call.args[2].endswith(".json") for call in mock_upload.await_args_list
+    )
