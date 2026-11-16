@@ -114,3 +114,24 @@ containers/          # Docker configuration
 ## Deployment
 
 This service is deployed via the [deploy repository](https://github.com/All-Hands-AI/deploy). Docker images are automatically built and pushed to `ghcr.io/openhands/automation` on every push to main and on tags.
+
+
+### Local native Windows plugin scripts
+
+Plugin-spec script runs retain their generated POSIX entrypoint on POSIX hosts.
+On native Windows, the service passes the validated manifest command, relative
+working directory, and root selection as private launch metadata to the Python
+bootstrap. The working directory is resolved inside the fetched plugin root
+(or the extracted run directory for self-contained bundles). Injected variables,
+including `AUTOMATION_CONFIG_PATH`, remain environment values; they are never
+interpolated into the launch command or logs. The child process exits with the
+script's exit code and does not use a shell. Manifest commands use quoted argument
+splitting; shell syntax and variable expansion are not supported on Windows.
+Plugin setup scripts still require a POSIX host and fail clearly on Windows.
+
+Agent Canvas must load this service checkout separately from its SDK dependency.
+Set `OH_AUTOMATION_LOCAL_PATH` to the absolute checkout directory before restarting
+the automation service. Its launcher uses `uv run --project <path>` and prefers
+this path over `OH_AUTOMATION_GIT_REF`; an explicit `--automation-git-ref` flag
+clears that override. Git refs resolve against `OH_AUTOMATION_REPO` (upstream by
+default), so a local-only branch cannot be selected by ref alone.
