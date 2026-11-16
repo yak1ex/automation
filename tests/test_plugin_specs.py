@@ -318,6 +318,12 @@ async def test_fetch_manifest_and_build_execution_payload(tmp_path):
         work_dir="/tmp/automation-run",
     )
 
+    assert runtime["script_launch"] == {
+        "command": "python3 scripts/main.py",
+        "working_dir": ".",
+        "plugin_root": True,
+        "setup_script": "scripts/setup.sh",
+    }
     assert plugin_fetches == [{"source": str(plugin)}]
     assert env["AUTOMATION_AGENT_PROFILE_ID"] == "profile-id"
     assert env["AUTOMATION_AGENT_PROFILE_NAME"] == "agent-default"
@@ -858,6 +864,7 @@ async def test_build_execution_payload_bundles_files_and_skips_fetch(
     assert plugin_fetches == []
     # Entrypoint is the raw command, no AUTOMATION_PLUGIN_ROOT prefix.
     assert runtime["entrypoint"] == "python3 main.py"
+    assert runtime["script_launch"]["plugin_root"] is False
 
     with tarfile.open(fileobj=BytesIO(tarball), mode="r:gz") as tar:
         names = set(tar.getnames())

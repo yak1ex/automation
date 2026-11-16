@@ -180,6 +180,12 @@ async def test_local_run_fetches_a_private_plugin_at_both_points(
     # bundle; the bundle's root setup.sh wrapper runs it.
     assert execute.await_args is not None
     assert execute.await_args.kwargs["setup_script_path"] is None
+    assert execute.await_args.kwargs["script_launch"] == {
+        "command": "bash run.sh",
+        "working_dir": ".",
+        "plugin_root": True,
+        "setup_script": None,
+    }
     # The service's preflight and the agent server's fetch each read the
     # secret from the agent server's store.
     assert store.requests == ["/api/settings/secrets/PLUGIN_TOKEN"] * 2

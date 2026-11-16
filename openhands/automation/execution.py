@@ -314,6 +314,7 @@ async def execute_in_context(
     run_id: str | None = None,
     sandbox_id: str | None = None,
     setup_script_path: str | None = None,
+    script_launch: dict[str, Any] | None = None,
 ) -> DispatchResult:
     """Execute automation code in an existing execution context.
 
@@ -331,6 +332,7 @@ async def execute_in_context(
         agent_url: URL of the agent server
         session_key: API key for the agent server
         entrypoint: Command to run
+        script_launch: Plugin script command and relative cwd for native Windows.
         tarball_source: Either raw bytes or URL string
         work_dir: Working directory for tarball extraction
         env_vars: Environment variables to export
@@ -400,6 +402,8 @@ async def execute_in_context(
                 "entrypoint": entrypoint,
                 "env": env_vars,
             }
+            if script_launch is not None:
+                spec["script_launch"] = script_launch
             await _upload(workspace, json.dumps(spec).encode(), env_path)
             runner_path = str(PureWindowsPath(work_dir, ".automation-run.py"))
             await _upload(workspace, _WINDOWS_RUNNER_SOURCE.read_bytes(), runner_path)
